@@ -1,0 +1,19 @@
+{
+  "name": "DARK ESCAPE — 1인칭 공포 추격 러너",
+  "short_name": "DARK ESCAPE",
+  "description": "끝없는 대저택, 백룸, 지옥을 달리는 1인칭 공포 추격 러너 게임",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#040307",
+  "theme_color": "#14060c",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
