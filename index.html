@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#14060c" />
+  <title>DARK ESCAPE — 1인칭 공포 달리기</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Screen Effect Overlays -->
+  <div id="fx-damage" class="fx-layer hidden"></div>
+  <div id="fx-lowhp-pulse" class="fx-layer"></div>
+  <div id="fx-ice" class="fx-layer hidden"></div>
+  <div id="fx-timeslow" class="fx-layer hidden"></div>
+  <div id="fx-shield-block" class="fx-layer hidden"></div>
+  <div id="fx-path-distort" class="fx-layer hidden"></div>
+  <div id="fx-terror-gaze" class="fx-layer hidden"></div>
+  <canvas id="fx-vision-canvas" class="fx-layer"></canvas>
+  <canvas id="fx-fire-canvas" class="fx-layer"></canvas>
+  <canvas id="fx-gas-canvas" class="fx-layer"></canvas>
+  <div id="fx-fire-tick" class="fx-layer hidden"></div>
+  <canvas id="fx-jumpscare" class="fx-layer hidden"></canvas>
+  <canvas id="fx-devour" class="fx-layer hidden"></canvas>
+  <div id="fx-danger-vignette" class="fx-layer"></div>
+
+  <!-- FPS Crosshair & CoD-Style Hitmarker -->
+  <div id="crosshair" class="hidden">
+    <div class="ch-dot"></div>
+    <div class="ch-ring"></div>
+    <div id="hitmarker" class="hidden">
+      <span class="hm-line hm-tl"></span>
+      <span class="hm-line hm-tr"></span>
+      <span class="hm-line hm-bl"></span>
+      <span class="hm-line hm-br"></span>
+    </div>
+  </div>
+
+  <!-- Interference Alert Banner -->
+  <div id="interference-banner" class="hidden">
+    <div id="interference-icon"></div>
+    <div id="interference-text"></div>
+  </div>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud" class="hidden">
+    <!-- TOP-RIGHT: Run Time & Score + Best Records underneath -->
+    <div id="hud-top-right">
+      <div class="time-box">
+        <span class="hud-label">TIME</span>
+        <span id="hud-time">00:00.0</span>
+      </div>
+      <div class="score-box">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score">0</span>
+      </div>
+      <div class="best-box">
+        <div class="best-row">
+          <span class="hud-label">BEST TIME</span>
+          <span id="hud-best-time">00:00.0</span>
+        </div>
+        <div class="best-row">
+          <span class="hud-label">BEST SCORE</span>
+          <span id="hud-best-score">0</span>
+        </div>
+      </div>
+      <div id="score-popups"></div>
+    </div>
+
+    <!-- TOP-CENTER: Timed Active Items & Vision Obstruction Only -->
+    <div id="hud-top-center"></div>
+
+    <!-- BOTTOM-LEFT: Circular Character Portrait + Outer Split Ring (Left=HP, Right=Stamina) -->
+    <div id="hud-bottom-left">
+      <div class="vital-ring-wrap">
+        <canvas id="vital-ring-canvas" width="156" height="156"></canvas>
+        <canvas id="portrait-canvas" width="104" height="104"></canvas>
+        <div class="vital-label-left"><span id="hud-hp-num">100</span></div>
+        <div class="vital-label-right"><span id="hud-stam-num">100</span></div>
+      </div>
+      <div class="vital-legend">
+        <span class="leg-hp">◀ 체력</span>
+        <span class="leg-stam">스태미나 ▶</span>
+      </div>
+    </div>
+
+    <!-- BOTTOM-RIGHT: Weapon / Ammo, Shield & Chaser Distance -->
+    <div id="hud-bottom-right">
+      <div id="shield-badge" class="status-pill hidden">
+        <span class="shield-ico">🛡️</span>
+        <span>방해 방어 1회</span>
+      </div>
+      <div id="weapon-badge" class="status-pill">
+        <span id="weapon-icon">✊</span>
+        <span id="weapon-name">맨손</span>
+        <span id="weapon-ammo"></span>
+      </div>
+      <div id="chaser-dist-pill" class="status-pill chaser-pill">
+        <span>👁️ 추격자 거리</span>
+        <strong id="hud-chaser-dist">16.0m</strong>
+      </div>
+    </div>
+
+    <!-- Fork / Action Prompt -->
+    <div id="fork-hint" class="hidden"></div>
+    <div id="fps-lock-hint" class="hidden">화면을 클릭하면 마우스 조준(FPS)이 활성화됩니다 · ESC 일시정지</div>
+  </div>
+
+  <!-- ==================== LOBBY SCREEN ==================== -->
+  <div id="lobby-screen">
+    <div class="lobby-vignette"></div>
+
+    <!-- Top-Left Version Badge & Optional Desktop App Install -->
+    <div class="lobby-top-left">
+      <div id="version-badge" class="version-pill">v1.5</div>
+      <button id="btn-install-app" class="install-app-btn hidden" title="바탕화면 앱으로 설치">⬇ 앱 설치</button>
+    </div>
+
+    <!-- Top-Right Lobby Buttons: Settings (Gear) & Guidebook (?) -->
+    <div class="lobby-top-right">
+      <button id="btn-settings" class="lobby-icon-btn" title="환경 설정">⚙️</button>
+      <button id="btn-guide" class="lobby-icon-btn guide-help-btn" title="생존 가이드북 열기">?</button>
+    </div>
+
+    <div class="lobby-header">
+      <div class="lobby-tag">1인칭 공포 추격 러너</div>
+      <h1 class="lobby-title">DARK ESCAPE</h1>
+      <p class="lobby-sub">뒤돌아보지 마라. 그것은 점점 빨라진다.</p>
+    </div>
+
+    <div class="lobby-center">
+      <button id="btn-play" class="play-btn">
+        <span class="play-tri">▶</span>
+        <span>PLAY</span>
+      </button>
+      <div class="lobby-enter-hint">또는 <kbd>Enter</kbd> 를 눌러 시작</div>
+    </div>
+
+    <div class="lobby-controls">
+      <div class="ctrl-chip"><kbd>마우스</kbd> FPS 시점 조준</div>
+      <div class="ctrl-chip"><kbd>W A S D</kbd> / <kbd>방향키</kbd> 이동 &amp; 갈림길</div>
+      <div class="ctrl-chip"><kbd>Space</kbd> 점프</div>
+      <div class="ctrl-chip"><kbd>S</kbd> / <kbd>↓</kbd> / <kbd>C</kbd> 슬라이딩</div>
+      <div class="ctrl-chip"><kbd>Shift</kbd> 달리기</div>
+      <div class="ctrl-chip"><kbd>좌클릭</kbd> 사격</div>
+      <div class="ctrl-chip"><kbd>ESC</kbd> 일시정지</div>
+    </div>
+  </div>
+
+  <!-- ==================== SURVIVOR'S CODEX (BOOK MODAL) ==================== -->
+  <div id="guide-modal" class="hidden">
+    <div class="book-shell">
+      <button id="btn-guide-close" class="book-close" title="닫기">✕</button>
+
+      <!-- Book Spine / Side Bookmark Tabs -->
+      <div class="book-tabs">
+        <button class="book-tab active" data-tab="rules">
+          <span class="tab-ico">📖</span>
+          <span>게임 룰</span>
+        </button>
+        <button class="book-tab" data-tab="zones">
+          <span class="tab-ico">🗺️</span>
+          <span>구역 (맵)</span>
+        </button>
+        <button class="book-tab" data-tab="monsters">
+          <span class="tab-ico">👹</span>
+          <span>괴물 도감</span>
+        </button>
+        <button class="book-tab" data-tab="items">
+          <span class="tab-ico">🎒</span>
+          <span>아이템 칸</span>
+        </button>
+      </div>
+
+      <!-- Open Book Pages -->
+      <div class="book-pages">
+        <div class="book-header-bar">
+          <div id="book-chapter-title">제 1장 · 생존의 법칙</div>
+          <div id="book-page-num">1 / 2 페이지</div>
+        </div>
+
+        <div id="book-content" class="book-spread">
+          <!-- Populated dynamically per tab & page -->
+        </div>
+
+        <div class="book-footer">
+          <button id="btn-page-prev" class="book-nav-btn">◀ 이전 장</button>
+          <div id="book-dots" class="book-dots"></div>
+          <button id="btn-page-next" class="book-nav-btn">다음 장 ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS MODAL (GEAR) ==================== -->
+  <div id="settings-modal" class="hidden">
+    <div class="settings-card">
+      <button id="btn-settings-close" class="book-close" title="닫기">✕</button>
+      <div class="settings-badge">SETTINGS</div>
+      <h2>게임 설정</h2>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>게임 배경음악</strong>
+          <span>어둡고 으스스한 배경음악을 재생합니다</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="set-bgm" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>효과음</strong>
+          <span>발소리, 무기, 뒤쫓는 괴물 소리를 재생합니다</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="set-sfx" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>화면 밝기</strong>
+          <span>어두운 복도의 시야 밝기를 조절합니다</span>
+        </div>
+        <div class="setting-ctrl">
+          <input type="range" id="set-brightness" min="0.6" max="2.2" step="0.05" value="1.25" />
+          <span id="set-brightness-val">125%</span>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>코너 자동 전환</strong>
+          <span>갈림길 진입 시 시점을 자동으로 회전합니다</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="set-autoturn" />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE SCREEN (ESC) ==================== -->
+  <div id="pause-screen" class="hidden">
+    <div class="pause-card">
+      <div class="pause-badge">PAUSED</div>
+      <h2>일시 정지</h2>
+      <p class="pause-sub">어둠이 당신을 기다리고 있습니다.</p>
+      <div class="pause-actions">
+        <button id="btn-resume" class="play-btn">계속하기</button>
+        <button id="btn-pause-retry" class="secondary-btn">처음부터 다시</button>
+        <button id="btn-pause-lobby" class="secondary-btn">로비로 나가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME OVER SCREEN ==================== -->
+  <div id="gameover-screen" class="hidden">
+    <div class="gameover-card">
+      <div class="go-badge">YOU DIED</div>
+      <h2 id="gameover-reason">어둠 속에 삼켜졌습니다</h2>
+      <div class="go-stats">
+        <div class="go-stat">
+          <span>생존 시간</span>
+          <strong id="go-time">00:00.0</strong>
+        </div>
+        <div class="go-stat">
+          <span>최종 점수</span>
+          <strong id="go-score">0</strong>
+        </div>
+        <div class="go-stat">
+          <span>처치 / 파괴</span>
+          <strong id="go-kills">0</strong>
+        </div>
+      </div>
+      <div class="go-actions">
+        <button id="btn-retry" class="play-btn">다시 시작</button>
+        <button id="btn-lobby" class="secondary-btn">로비로</button>
+      </div>
+      <div class="go-key-hint"><kbd>Enter</kbd> 다시 시작 · <kbd>ESC</kbd> 로비로 나가기</div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/engine3d.js"></script>
+  <script src="js/track.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
